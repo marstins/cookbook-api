@@ -12,6 +12,12 @@ class UserORM(db.Model):
     created_at = db.Column(db.DateTime, server_default=db.func.now())
     auth_id = db.Column(db.String(255), nullable=True)
 
+    __table_args__ = (
+        db.UniqueConstraint('auth_id', name='uq_auth_id'),
+        db.Index('ik_users_auth_id', 'auth_id'),
+        db.Index('ik_users_email', 'email'),
+    )
+
     created_recipes = db.relationship(
         "RecipeORM",
         back_populates="author",

@@ -11,14 +11,14 @@ from app.domain.exceptions import ConflictError, ExternalServiceError, Unauthori
 
 
 class Auth0Client:
-    def __init__(self, domain: str, client_id: str, client_secret: str, db_name: str) -> None:
+    def __init__(self, domain: str, client_id: str, client_secret: str, db_name: str, token_audience: str) -> None:
         self._domain = domain
         self._db_name = db_name
         self._token_client = GetToken(domain, client_id, client_secret)
         self._database_client = Database(domain, client_id, client_secret)
         self._management_client = ManagementClient(domain=domain, client_id=client_id, client_secret=client_secret)
         self._token_scope = "openid email profile offline_access"
-        self._token_audience = "https://cookbook-api"
+        self._token_audience = token_audience
 
 
     def signup(self, email: str, password: str) -> dict[str, Any]:
@@ -98,7 +98,7 @@ class Auth0Client:
                 email,
                 new_password,
                 realm=self._db_name,
-                audience="https://cookbook-api",
+                audience=self._token_audience,
                 scope=self._token_scope
             )
         except Auth0Error as exc:

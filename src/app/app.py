@@ -18,7 +18,7 @@ from app.infrastructure.persistence.repositories import (DraftRepository,
                                                          IngredientRepository,
                                                          RecipeRepository,
                                                          UserRepository)
-from app.infrastructure.security import Auth0Client, AuthTokenHandler, PasswordHasher
+from app.infrastructure.security import Auth0Client, AuthTokenHandler
 from app.interfaces.http.blueprints.auth import auth_bp
 from app.interfaces.http.blueprints.recipes import recipes_bp
 from app.interfaces.http.blueprints.users import users_bp
@@ -73,12 +73,11 @@ def handle_unauthorized(error):
         401,
     )
 
-password_hasher = PasswordHasher()
 auth_token_handler = AuthTokenHandler(
     Config.AUTH0_DOMAIN, Config.AUTH0_AUDIENCE, Config.AUTH0_CLIENT_ID
 )
 auth0_client = Auth0Client(
-    Config.AUTH0_DOMAIN, Config.AUTH0_CLIENT_ID, Config.AUTH0_CLIENT_SECRET, Config.AUTH0_DB_NAME
+    Config.AUTH0_DOMAIN, Config.AUTH0_CLIENT_ID, Config.AUTH0_CLIENT_SECRET, Config.AUTH0_DB_NAME, Config.AUTH0_AUDIENCE
 )
 recipe_mapper = RecipeMapper()
 recipe_public_mapper = RecipePublicMapper()
@@ -89,7 +88,6 @@ ingredient_repository = IngredientRepository()
 recipe_repository = RecipeRepository(recipe_mapper)
 user_service = UserService(
     user_repository,
-    password_hasher,
     user_public_mapper,
     recipe_repository,
     ingredient_repository,

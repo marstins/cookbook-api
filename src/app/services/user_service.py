@@ -20,7 +20,6 @@ class UserService:
     def __init__(
         self,
         user_repository,
-        password_hasher,
         user_public_mapper: UserPublicMapper,
         recipe_repository: RecipeRepository,
         ingredient_repository: IngredientRepository,
@@ -28,7 +27,6 @@ class UserService:
         auth_token_handler: AuthTokenHandler
     ) -> None:
         self._user_repository = user_repository
-        self._password_hasher = password_hasher
         self._user_public_mapper = user_public_mapper
         self._recipe_repository = recipe_repository
         self._ingredient_repository = ingredient_repository
