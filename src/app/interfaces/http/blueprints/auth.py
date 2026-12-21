@@ -2,6 +2,7 @@ from flask import Blueprint, current_app, jsonify, request
 from pydantic import ValidationError
 
 from app.application.dto.auth import LoginDTO, RefreshTokenDTO
+from app.domain.exceptions import ExternalServiceError
 
 from ..schemas import LoginRequestSchema, RefreshTokenRequestSchema, UserResponseSchema
 from ..validation import validation_error_response
@@ -22,6 +23,17 @@ def login():
         result = get_auth_service().login(dto)
     except ValidationError as e:
         return validation_error_response(e)
+    except ExternalServiceError as e:
+        return (
+            jsonify(
+                {
+                    "error": "external_service_error",
+                    "message": e.message,
+                    "code": e.code,
+                }
+            ),
+            502,
+        )
 
     response = UserResponseSchema.model_validate(result.user).model_dump(mode="json")
     response["access_token"] = result.access_token
@@ -38,6 +50,17 @@ def refresh_token():
         result = get_auth_service().refresh_token(dto)
     except ValidationError as e:
         return validation_error_response(e)
+    except ExternalServiceError as e:
+        return (
+            jsonify(
+                {
+                    "error": "external_service_error",
+                    "message": e.message,
+                    "code": e.code,
+                }
+            ),
+            502,
+        )
 
     response = UserResponseSchema.model_validate(result.user).model_dump(mode="json")
     response["access_token"] = result.access_token

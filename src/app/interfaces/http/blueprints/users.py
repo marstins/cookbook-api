@@ -64,6 +64,17 @@ def create_user():
             ),
             409,
         )
+    except ExternalServiceError as e:
+        return (
+            jsonify(
+                {
+                    "error": "external_service_error",
+                    "message": e.message,
+                    "code": e.code,
+                }
+            ),
+            502,
+        )
     except ValidationError:
         return (
             jsonify(
