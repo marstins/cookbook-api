@@ -22,5 +22,6 @@ class RecipeMapper:
             "original_author_id": recipe_orm.original_author_id,
             "original_author_name": original_author_name,
             "created_at": recipe_orm.created_at,
+            "draft_id": recipe_orm.draft_id
         }
         return Recipe.model_validate(data)
