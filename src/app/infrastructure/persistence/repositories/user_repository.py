@@ -11,7 +11,6 @@ class UserRepository:
         users = db.session.scalars(select(UserORM).order_by(UserORM.created_at)).all()
         return [User.model_validate(user, from_attributes=True) for user in users]
 
-
     def create(self, data: UserCreate) -> User:
         user = UserORM(**data.model_dump())
         db.session.add(user)
@@ -19,47 +18,32 @@ class UserRepository:
         db.session.refresh(user)
         return User.model_validate(user, from_attributes=True)
 
-
     def get_by_email(self, user_email: str) -> User | None:
-        user = db.session.scalar(
-            select(UserORM).where(UserORM.email == user_email)
-        )
+        user = db.session.scalar(select(UserORM).where(UserORM.email == user_email))
         if user is None:
             return None
         return User.model_validate(user, from_attributes=True)
-
 
     def get_by_name(self, user_name: str) -> User | None:
-        user = db.session.scalar(
-            select(UserORM).where(UserORM.name == user_name)
-        )
+        user = db.session.scalar(select(UserORM).where(UserORM.name == user_name))
         if user is None:
             return None
         return User.model_validate(user, from_attributes=True)
-
 
     def get_by_id(self, user_id: str) -> User | None:
-        user = db.session.scalar(
-            select(UserORM).where(UserORM.id == user_id)
-        )
+        user = db.session.scalar(select(UserORM).where(UserORM.id == user_id))
         if user is None:
             return None
         return User.model_validate(user, from_attributes=True)
-
 
     def get_by_auth_id(self, auth_id: str) -> User | None:
-        user = db.session.scalar(
-            select(UserORM).where(UserORM.auth_id == auth_id)
-        )
+        user = db.session.scalar(select(UserORM).where(UserORM.auth_id == auth_id))
         if user is None:
             return None
         return User.model_validate(user, from_attributes=True)
 
-
     def update(self, user_id: str, data: UserUpdate) -> User | None:
-        user_orm = db.session.scalar(
-            select(UserORM).where(UserORM.id == user_id)
-        )
+        user_orm = db.session.scalar(select(UserORM).where(UserORM.id == user_id))
         if user_orm is None:
             return None
         for key, value in data.model_dump().items():
@@ -69,11 +53,8 @@ class UserRepository:
         db.session.refresh(user_orm)
         return User.model_validate(user_orm, from_attributes=True)
 
-
     def delete(self, user_id: str) -> bool:
-        user = db.session.scalar(
-            select(UserORM).where(UserORM.id == user_id)
-        )
+        user = db.session.scalar(select(UserORM).where(UserORM.id == user_id))
         if user is None:
             return False
         db.session.delete(user)

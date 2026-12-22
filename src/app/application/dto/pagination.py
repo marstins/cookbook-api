@@ -10,6 +10,7 @@ class PaginationDTO(BaseModel):
     page: int
     per_page: int
 
+
 class PaginationMetaDTO(PaginationDTO):
     total_items: int = Field(ge=0)
     total_pages: int = Field(ge=0)

@@ -24,4 +24,3 @@ class UserPublic(UserBase):
 class User(UserBase):
     id: str
     created_at: datetime
-

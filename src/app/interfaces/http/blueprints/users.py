@@ -1,29 +1,24 @@
 from flask import Blueprint, current_app, g, jsonify, request
 from pydantic import ValidationError
 
-from app.application.dto.user import (CreateUserDTO, UpdateUserDTO,
-                                      UpdateUserPasswordDTO)
+from app.application.dto.user import CreateUserDTO, UpdateUserDTO, UpdateUserPasswordDTO
 from app.domain.exceptions import ConflictError, ExternalServiceError, NotFoundError
 
-from ..schemas import (CreateUserSchema, UpdateUserSchema,
-                       UpdateUserPasswordSchema, UserResponseSchema)
+from ..schemas import CreateUserSchema, UpdateUserSchema, UpdateUserPasswordSchema, UserResponseSchema
 from ..validation import validation_error_response
 
-users_bp = Blueprint('users_bp', __name__)
+users_bp = Blueprint("users_bp", __name__)
 
 
 def get_user_service():
-    return current_app.extensions['user_service']
+    return current_app.extensions["user_service"]
 
 
-@users_bp.get('/')
+@users_bp.get("/")
 def get_all():
     try:
         users = get_user_service().get_all()
-        response = [
-            UserResponseSchema.model_validate(user).model_dump(mode="json")
-            for user in users
-        ]
+        response = [UserResponseSchema.model_validate(user).model_dump(mode="json") for user in users]
     except ValidationError:
         return (
             jsonify(
@@ -39,7 +34,7 @@ def get_all():
     return jsonify(response), 200
 
 
-@users_bp.post('/')
+@users_bp.post("/")
 def create_user():
     data = request.get_json(silent=True) or {}
     try:
@@ -50,9 +45,7 @@ def create_user():
 
     try:
         created_user = get_user_service().create(dto)
-        response = UserResponseSchema.model_validate(created_user).model_dump(
-            mode="json"
-        )
+        response = UserResponseSchema.model_validate(created_user).model_dump(mode="json")
     except ConflictError as e:
         return (
             jsonify(
@@ -90,7 +83,7 @@ def create_user():
     return jsonify(response), 201
 
 
-@users_bp.get('/<string:user_id>')
+@users_bp.get("/<string:user_id>")
 def get_user_by_id(user_id: str):
     try:
         user = get_user_service().get_by_id(user_id)
@@ -121,7 +114,7 @@ def get_user_by_id(user_id: str):
     return jsonify(response), 200
 
 
-@users_bp.patch('/change-password')
+@users_bp.patch("/change-password")
 def update_user_password():
     data = request.get_json(silent=True) or {}
     user_id = g.user_id
@@ -186,7 +179,7 @@ def update_user_password():
     return jsonify(response), 200
 
 
-@users_bp.patch('/update')
+@users_bp.patch("/update")
 def update_user():
     data = request.get_json(silent=True) or {}
     user_id = g.user_id
@@ -198,9 +191,7 @@ def update_user():
 
     try:
         updated_user = get_user_service().update(user_id, dto)
-        response = UserResponseSchema.model_validate(updated_user).model_dump(
-            mode="json"
-        )
+        response = UserResponseSchema.model_validate(updated_user).model_dump(mode="json")
     except NotFoundError as e:
         return (
             jsonify(
@@ -238,7 +229,7 @@ def update_user():
     return jsonify(response), 200
 
 
-@users_bp.delete('/<string:user_id>')
+@users_bp.delete("/<string:user_id>")
 def delete_user(user_id: str):
     try:
         get_user_service().delete(user_id)
@@ -265,4 +256,4 @@ def delete_user(user_id: str):
             409,
         )
 
-    return '', 204
+    return "", 204

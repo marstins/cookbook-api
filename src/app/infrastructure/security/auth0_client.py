@@ -20,7 +20,6 @@ class Auth0Client:
         self._token_scope = "openid email profile offline_access"
         self._token_audience = token_audience
 
-
     def signup(self, email: str, password: str) -> dict[str, Any]:
         try:
             return self._database_client.signup(email, password, self._db_name)
@@ -47,7 +46,6 @@ class Auth0Client:
                 code="AUTH0_SIGNUP_FAILED",
             ) from exc
 
-
     def login(self, email: str, password: str) -> dict[str, Any]:
         try:
             tokens = self._token_client.login(
@@ -69,7 +67,6 @@ class Auth0Client:
             ) from exc
 
         return tokens
-
 
     def change_password(self, auth_id: str, email: str, old_password: str, new_password: str) -> dict[str, Any]:
         try:
@@ -95,11 +92,7 @@ class Auth0Client:
 
         try:
             updated_tokens = self._token_client.login(
-                email,
-                new_password,
-                realm=self._db_name,
-                audience=self._token_audience,
-                scope=self._token_scope
+                email, new_password, realm=self._db_name, audience=self._token_audience, scope=self._token_scope
             )
         except Auth0Error as exc:
             raise ExternalServiceError(
@@ -108,7 +101,6 @@ class Auth0Client:
             ) from exc
 
         return updated_tokens
-
 
     def refresh_token(self, token: str) -> dict[str, Any]:
         try:
@@ -124,10 +116,8 @@ class Auth0Client:
                 code="AUTH0_UNAVAILABLE",
             ) from exc
 
-
     def get_users_by_email(self, email: str) -> list[dict[str, Any]]:
         return self._management_client.users.list_users_by_email(
             include_fields=True,
             email=email,
         )
-

@@ -1,40 +1,38 @@
 from flask import Blueprint, current_app, g, jsonify, request
 from pydantic import ValidationError
 
-from app.application.dto.draft import (CreateDraftDTO,
-                                        UpdateDraftDTO)
-from app.domain.exceptions import (ConflictError, ExternalServiceError,
-                                   NotFoundError, PersistenceError,
-                                   UnauthorizedError)
+from app.application.dto.draft import CreateDraftDTO, UpdateDraftDTO
+from app.domain.exceptions import ConflictError, ExternalServiceError, NotFoundError, PersistenceError, UnauthorizedError
 
-from ..schemas import (CreateDraftSchema, PaginationSchema,
-                       UpdateDraftSchema)
+from ..schemas import CreateDraftSchema, PaginationSchema, UpdateDraftSchema
 from ..validation import validation_error_response
 
-drafts_bp = Blueprint('drafts_bp', __name__)
+drafts_bp = Blueprint("drafts_bp", __name__)
 
 
 def get_draft_service():
-    return current_app.extensions['draft_service']
+    return current_app.extensions["draft_service"]
 
 
-@drafts_bp.get('/')
+@drafts_bp.get("/")
 def get_all():
     drafts = get_draft_service().get_all()
     response = [draft.model_dump(mode="json") for draft in drafts]
     return jsonify(response), 200
 
 
-@drafts_bp.post('/')
+@drafts_bp.post("/")
 def create_draft():
     data = request.get_json(silent=True) or {}
     user_id = g.user_id
     try:
         validated_draft = CreateDraftSchema.model_validate(data)
-        dto = CreateDraftDTO.model_validate({
-            **validated_draft.model_dump(),
-            'user_id': user_id,
-        })
+        dto = CreateDraftDTO.model_validate(
+            {
+                **validated_draft.model_dump(),
+                "user_id": user_id,
+            }
+        )
     except ValidationError as e:
         return validation_error_response(e)
 
@@ -101,7 +99,7 @@ def create_draft():
     return jsonify(response), 201
 
 
-@drafts_bp.get('/author/<string:author_id>')
+@drafts_bp.get("/author/<string:author_id>")
 def get_author_drafts(author_id: str):
     try:
         validated = PaginationSchema.model_validate(dict(request.args))
@@ -109,9 +107,7 @@ def get_author_drafts(author_id: str):
         return validation_error_response(e)
 
     try:
-        result = get_draft_service().get_all_by_author_id(
-            author_id, **validated.model_dump()
-        )
+        result = get_draft_service().get_all_by_author_id(author_id, **validated.model_dump())
     except NotFoundError as e:
         return (
             jsonify(
@@ -127,7 +123,7 @@ def get_author_drafts(author_id: str):
     return jsonify(result.model_dump(mode="json")), 200
 
 
-@drafts_bp.get('/<string:draft_id>')
+@drafts_bp.get("/<string:draft_id>")
 def get_draft_by_id(draft_id: str):
     try:
         draft = get_draft_service().get_by_id(draft_id)
@@ -147,7 +143,7 @@ def get_draft_by_id(draft_id: str):
     return jsonify(response), 200
 
 
-@drafts_bp.put('/<string:draft_id>')
+@drafts_bp.put("/<string:draft_id>")
 def update_draft(draft_id: str):
     data = request.get_json(silent=True) or {}
     user_id = g.user_id
@@ -219,7 +215,7 @@ def update_draft(draft_id: str):
     return jsonify(response), 200
 
 
-@drafts_bp.delete('/<string:draft_id>')
+@drafts_bp.delete("/<string:draft_id>")
 def delete_draft(draft_id: str):
     user_id = g.user_id
     try:
@@ -269,4 +265,4 @@ def delete_draft(draft_id: str):
             500,
         )
 
-    return '', 204
+    return "", 204

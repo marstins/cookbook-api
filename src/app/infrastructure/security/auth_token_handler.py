@@ -9,10 +9,7 @@ from app.domain.exceptions import UnauthorizedError
 
 class AuthTokenHandler:
     def __init__(self, domain: str, audience: str, client_id: str) -> None:
-        signature_verifier = AsymmetricSignatureVerifier(
-            f"https://{domain}/.well-known/jwks.json",
-            cache_ttl=60 * 60 * 24
-        )
+        signature_verifier = AsymmetricSignatureVerifier(f"https://{domain}/.well-known/jwks.json", cache_ttl=60 * 60 * 24)
         self._issuer = f"https://{domain}/"
         self._audience = audience
         self._signature_verifier = signature_verifier
@@ -40,9 +37,7 @@ class AuthTokenHandler:
         if "iss" not in payload or not isinstance(payload["iss"], str):
             raise TokenValidationError("Issuer (iss) claim must be a string present in the token")
         if payload["iss"] != self._issuer:
-            raise TokenValidationError(
-                f'Issuer (iss) claim mismatch; expected "{self._issuer}", found "{payload["iss"]}"'
-            )
+            raise TokenValidationError(f'Issuer (iss) claim mismatch; expected "{self._issuer}", found "{payload["iss"]}"')
 
         if "sub" not in payload or not isinstance(payload["sub"], str):
             raise TokenValidationError("Subject (sub) claim must be a string present in the token")

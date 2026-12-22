@@ -7,14 +7,14 @@ from app.domain.exceptions import ExternalServiceError
 from ..schemas import LoginRequestSchema, RefreshTokenRequestSchema, UserResponseSchema
 from ..validation import validation_error_response
 
-auth_bp = Blueprint('auth_bp', __name__)
+auth_bp = Blueprint("auth_bp", __name__)
 
 
 def get_auth_service():
-    return current_app.extensions['auth_service']
+    return current_app.extensions["auth_service"]
 
 
-@auth_bp.post('/')
+@auth_bp.post("/")
 def login():
     data = request.get_json(silent=True) or {}
     try:
@@ -41,7 +41,8 @@ def login():
     response["expires_at"] = result.expires_at
     return jsonify(response), 200
 
-@auth_bp.post('/refresh-token')
+
+@auth_bp.post("/refresh-token")
 def refresh_token():
     data = request.get_json(silent=True) or {}
     try:
