@@ -7,10 +7,12 @@ from app.application.dto.pagination import PaginationDTO, PaginatedRecipesDTO, b
 from app.application.dto.recipe import CreateRecipeDTO, SaveRecipeDTO, UpdateRecipeDTO, RecipeFilterDTO
 from app.application.mappers.recipe_mapper import RecipePublicMapper
 from app.domain.exceptions import ConflictError, NotFoundError, PersistenceError, UnauthorizedError
+from app.domain.models.aggregates.dataset.dataset import DatasetUpdate
 from app.domain.models.aggregates.draft.draft import DraftUpdate
 from app.domain.models.aggregates.recipe.recipe import RecipeCreate, RecipePublic, RecipeUpdate
 from app.infrastructure.persistence.database import db
 from app.infrastructure.persistence.repositories import UserRepository
+from app.infrastructure.persistence.repositories.dataset_repository import DatasetRepository
 from app.infrastructure.persistence.repositories.draft_repository import DraftRepository
 from app.infrastructure.persistence.repositories.recipe_repository import RecipeRepository
 
@@ -22,11 +24,13 @@ class RecipeService:
         recipe_public_mapper: RecipePublicMapper,
         user_repository: UserRepository,
         draft_repository: DraftRepository,
+        dataset_repository: DatasetRepository,
     ) -> None:
         self._recipe_repository = recipe_repository
         self._recipe_public_mapper = recipe_public_mapper
         self._user_repository = user_repository
         self._draft_repository = draft_repository
+        self._dataset_repository = dataset_repository
 
     def get_all(self, filters: RecipeFilterDTO | None, pagination: PaginationDTO) -> list[RecipePublic]:
         page, per_page = pagination.page, pagination.per_page
@@ -47,6 +51,15 @@ class RecipeService:
                     "Usuário não encontrada",
                     code="RECIPE_AUTHOR_NOT_FOUND",
                 )
+            if recipe.draft_id is not None:
+                draft = self._draft_repository.get_by_id(recipe.draft_id)
+                if draft is None:
+                    raise NotFoundError(
+                        "Rascunho não encontrado.",
+                        code="DRAFT_NOT_FOUND",
+                    )
+                if draft.author_id != recipe.user_id:
+                    raise UnauthorizedError("Você não é o criador desse rascunho.", code="DRAFT_NOT_OWNED")
             recipe_to_create = RecipeCreate(
                 title=recipe.title,
                 description=recipe.description,
@@ -55,6 +68,7 @@ class RecipeService:
                 is_public=recipe.is_public,
                 tags=json.dumps(recipe.tags),
                 author_id=recipe.user_id,
+                draft_id=recipe.draft_id,
             )
             created_recipe = self._recipe_repository.create(recipe_to_create)
             recipe = self._recipe_repository.get_by_id(created_recipe.id)
@@ -65,7 +79,16 @@ class RecipeService:
                 )
             if created_recipe.draft_id is not None:
                 self._draft_repository.update(created_recipe.draft_id, DraftUpdate(converted_at=datetime.datetime.now()))
-                # dataset
+                output_payload = {
+                    "title": created_recipe.title,
+                    "description": created_recipe.description,
+                    "ingredients": [i.model_dump() for i in created_recipe.ingredients],
+                    "instructions": created_recipe.instructions,
+                    "tags": json.loads(created_recipe.tags),
+                }
+                output_text = json.dumps(output_payload, ensure_ascii=False)
+                dataset_update = DatasetUpdate(output_text=output_text, recipe_id=recipe.id)
+                self._dataset_repository.update_by_draft_id(created_recipe.draft_id, dataset_update)
             db.session.commit()
         except IntegrityError:
             db.session.rollback()

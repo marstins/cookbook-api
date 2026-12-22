@@ -22,6 +22,7 @@ class RecipeCreate(RecipeBase):
     author_id: str
     original_author_id: str | None = None
     original_recipe_id: str | None = None
+    draft_id: str | None = None
 
 
 class RecipeUpdate(RecipeBase):

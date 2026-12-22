@@ -97,6 +97,7 @@ recipe_service = RecipeService(
     recipe_public_mapper,
     user_repository,
     draft_repository,
+    dataset_repository,
 )
 auth_service = AuthService(
     user_repository,
