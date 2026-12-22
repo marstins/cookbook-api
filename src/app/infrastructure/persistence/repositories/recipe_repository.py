@@ -1,10 +1,12 @@
+import datetime
+import json
+
 from sqlalchemy import select, update
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import joinedload
 from sqlalchemy.sql.functions import count
 
 from app.domain.models.aggregates.pagination.pagination import Pagination
-from app.domain.models.aggregates.recipe.recipe import (Recipe, RecipeCreate,
-                                                        RecipeUpdate, RecipeFilter)
+from app.domain.models.aggregates.recipe.recipe import Recipe, RecipeCreate, RecipeUpdate, RecipeFilter
 from app.infrastructure.persistence.database import db
 from app.infrastructure.persistence.mappers.recipe_mapper import RecipeMapper
 from app.infrastructure.persistence.models.recipe_orm import RecipeORM
@@ -34,7 +36,15 @@ class RecipeRepository:
         return filters_to_apply
 
     def create(self, data: RecipeCreate) -> Recipe:
-        recipe = RecipeORM(**data.model_dump())
+        recipe = RecipeORM(
+            **{
+                **data.model_dump(),
+                "ingredients": json.dumps(
+                    [ingredient.model_dump() for ingredient in data.ingredients],
+                    ensure_ascii=False,
+                ),
+            }
+        )
         db.session.add(recipe)
         db.session.flush()
         db.session.refresh(recipe)
@@ -43,28 +53,24 @@ class RecipeRepository:
     def get_all(
         self,
         filters: RecipeFilter | None,
-        pagination: Pagination,) -> list[Recipe]:
+        pagination: Pagination,
+    ) -> list[Recipe]:
         stmt = (
             select(RecipeORM)
             .options(
-                selectinload(RecipeORM.ingredients),
                 joinedload(RecipeORM.author),
                 joinedload(RecipeORM.original_author),
             )
+            .where(RecipeORM.deleted_at.is_(None))
             .order_by(RecipeORM.created_at)
         )
         applied_filters = self.apply_filters(filters)
         stmt = stmt.where(*applied_filters)
-        recipes = db.session.scalars(
-            stmt.offset(pagination.offset).limit(pagination.per_page)
-        ).all()
+        recipes = db.session.scalars(stmt.offset(pagination.offset).limit(pagination.per_page)).all()
         return [self._recipe_mapper.map_from_orm(recipe) for recipe in recipes]
 
     def count_by(self, filters: RecipeFilter | None) -> int:
-        stmt = (
-            select(count())
-            .select_from(RecipeORM)
-        )
+        stmt = select(count()).select_from(RecipeORM).where(RecipeORM.deleted_at.is_(None))
         applied_filters = self.apply_filters(filters)
         stmt = stmt.where(*applied_filters)
 
@@ -76,7 +82,6 @@ class RecipeRepository:
             select(RecipeORM)
             .where(RecipeORM.id == recipe_id)
             .options(
-                selectinload(RecipeORM.ingredients),
                 joinedload(RecipeORM.author),
                 joinedload(RecipeORM.original_author),
             )
@@ -84,6 +89,10 @@ class RecipeRepository:
         if recipe_orm is None:
             return None
         recipe_orm.title = data.title
+        recipe_orm.ingredients = json.dumps(
+            [ingredient.model_dump() for ingredient in data.ingredients],
+            ensure_ascii=False,
+        )
         recipe_orm.description = data.description
         recipe_orm.instructions = data.instructions
         recipe_orm.tags = data.tags
@@ -93,43 +102,32 @@ class RecipeRepository:
         return self._recipe_mapper.map_from_orm(recipe_orm)
 
     def delete(self, recipe_id: str) -> bool:
-        recipe = db.session.scalar(
-            select(RecipeORM).where(RecipeORM.id == recipe_id)
-        )
-        if recipe is None:
+        recipe_orm = db.session.scalar(select(RecipeORM).where(RecipeORM.id == recipe_id))
+        if recipe_orm is None:
             return False
-        db.session.delete(recipe)
+        recipe_orm.deleted_at = datetime.datetime.now()
         db.session.flush()
+        db.session.refresh(recipe_orm)
         return True
 
     def nullify_original_recipe(self, recipe_id: str) -> None:
-        db.session.execute(
-            update(RecipeORM)
-            .where(RecipeORM.original_recipe_id == recipe_id)
-            .values(original_recipe_id=None)
-        )
+        db.session.execute(update(RecipeORM).where(RecipeORM.original_recipe_id == recipe_id).values(original_recipe_id=None))
         db.session.flush()
 
     def nullify_original_author(self, author_id: str) -> None:
-        db.session.execute(
-            update(RecipeORM)
-            .where(RecipeORM.original_author_id == author_id)
-            .values(original_author_id=None)
-        )
+        db.session.execute(update(RecipeORM).where(RecipeORM.original_author_id == author_id).values(original_author_id=None))
         db.session.flush()
 
     def get_recipe_ids_by_author(self, author_id: str) -> list[str]:
         recipes = db.session.scalars(
-            select(RecipeORM.id).where(RecipeORM.author_id == author_id)
+            select(RecipeORM.id).where(RecipeORM.author_id == author_id).where(RecipeORM.deleted_at.is_(None))
         ).all()
         return list(recipes)
 
     def delete_all_by_author_id(self, author_id: str) -> None:
-        recipes = db.session.scalars(
-            select(RecipeORM).where(RecipeORM.author_id == author_id)
-        ).all()
-        for recipe in recipes:
-            db.session.delete(recipe)
+        recipe_orm = db.session.scalars(select(RecipeORM).where(RecipeORM.author_id == author_id)).all()
+        for recipe in recipe_orm:
+            recipe.deleted_at = datetime.datetime.now()
         db.session.flush()
 
     def author_has_fork_of_original(
@@ -143,6 +141,7 @@ class RecipeRepository:
                 RecipeORM.author_id == author_id,
                 RecipeORM.original_recipe_id == original_recipe_id,
             )
+            .where(RecipeORM.deleted_at.is_(None))
             .limit(1)
         )
         return recipe_id is not None
@@ -151,8 +150,8 @@ class RecipeRepository:
         recipe_orm = db.session.scalar(
             select(RecipeORM)
             .where(RecipeORM.id == recipe_id)
+            .where(RecipeORM.deleted_at.is_(None))
             .options(
-                selectinload(RecipeORM.ingredients),
                 joinedload(RecipeORM.author),
                 joinedload(RecipeORM.original_author),
             )

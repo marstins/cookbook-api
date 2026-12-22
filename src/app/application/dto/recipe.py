@@ -1,6 +1,16 @@
 from pydantic import BaseModel
 
-from .ingredient import CreateIngredientDTO, UpdateIngredientDTO
+
+class CreateIngredientDTO(BaseModel):
+    description: str
+    section: str | None = None
+    position: int
+
+
+class UpdateIngredientDTO(BaseModel):
+    description: str
+    section: str | None = None
+    position: int
 
 
 class CreateRecipeDTO(BaseModel):
@@ -11,6 +21,7 @@ class CreateRecipeDTO(BaseModel):
     ingredients: list[CreateIngredientDTO]
     tags: list[str]
     user_id: str
+    draft_id: str | None = None
 
 
 class UpdateRecipeDTO(BaseModel):

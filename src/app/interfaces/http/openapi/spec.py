@@ -29,8 +29,7 @@ def build_openapi_spec() -> dict:
                     "scheme": "bearer",
                     "bearerFormat": "JWT",
                     "description": (
-                        "Token devolvido por POST /auth/, enviado no cabeçalho "
-                        "`Authorization: Bearer <token>`."
+                        "Token devolvido por POST /auth/, enviado no cabeçalho " "`Authorization: Bearer <token>`."
                     ),
                 },
             },
@@ -115,11 +114,11 @@ def _schemas() -> dict:
         "Ingredient": {
             "type": "object",
             "properties": {
-                "id": {"type": "string"},
                 "description": {"type": "string"},
-                "recipe_id": {"type": "string"},
-                "created_at": {"type": "string", "format": "date-time"},
+                "section": {"type": "string", "nullable": True},
+                "position": {"type": "integer", "minimum": 0},
             },
+            "required": ["description", "position"],
         },
         "RecipeTag": {
             "type": "string",
@@ -129,10 +128,7 @@ def _schemas() -> dict:
         "RecipeTags": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/RecipeTag"},
-            "description": (
-                "Lista de restrições. Sem tags, enviar []. "
-                "Valores fora do enum são rejeitados."
-            ),
+            "description": ("Lista de restrições. Sem tags, enviar []. " "Valores fora do enum são rejeitados."),
         },
         "RecipePublic": {
             "type": "object",
@@ -162,8 +158,10 @@ def _schemas() -> dict:
             "type": "object",
             "properties": {
                 "description": {"type": "string", "minLength": 1, "maxLength": 30},
+                "section": {"type": "string", "nullable": True, "minLength": 1, "maxLength": 30},
+                "position": {"type": "integer", "minimum": 0},
             },
-            "required": ["description"],
+            "required": ["description", "position"],
         },
         "CreateRecipeBody": {
             "type": "object",
@@ -209,8 +207,12 @@ def _schemas() -> dict:
         },
         "DraftIngredient": {
             "type": "object",
-            "properties": {"description": {"type": "string"}},
-            "required": ["description"],
+            "properties": {
+                "description": {"type": "string", "minLength": 1},
+                "section": {"type": "string", "nullable": True, "minLength": 1, "maxLength": 30},
+                "position": {"type": "integer", "minimum": 0},
+            },
+            "required": ["description", "position"],
         },
         "DraftPublic": {
             "type": "object",
@@ -775,7 +777,7 @@ def _draft_paths() -> dict:
                 "summary": "Importar receita por foto ou PDF",
                 "description": (
                     "Envia o arquivo ao OCR.space e cria um rascunho com o texto extraído. "
-                    "Se o texto tiver os cabeçalhos \"Ingredientes\" e \"Modo de preparo\", "
+                    'Se o texto tiver os cabeçalhos "Ingredientes" e "Modo de preparo", '
                     "título, ingredientes e instruções são separados; caso contrário, o "
                     "texto inteiro vai para instructions. Tags nascem vazias "
                     "(is_vegan, is_vegetarian, is_gluten_free e is_lactose_free = false)."
@@ -867,10 +869,7 @@ def _draft_paths() -> dict:
             "delete": {
                 "tags": ["Rascunhos"],
                 "summary": "Excluir rascunho",
-                "description": (
-                    "Também usado pelo front logo depois de POST /recipes/ quando o "
-                    "rascunho vira receita."
-                ),
+                "description": ("Também usado pelo front logo depois de POST /recipes/ quando o " "rascunho vira receita."),
                 "security": [{"bearerAuth": []}],
                 "responses": {
                     "204": {"description": "Sem corpo"},

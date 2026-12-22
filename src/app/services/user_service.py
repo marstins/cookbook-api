@@ -1,17 +1,14 @@
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.application.dto.auth import LoginResultDTO
-from app.application.dto.user import (CreateUserDTO, UpdateUserDTO,
-                                      UpdateUserPasswordDTO)
+from app.application.dto.user import CreateUserDTO, UpdateUserDTO, UpdateUserPasswordDTO
 from app.application.mappers.user_mapper import UserPublicMapper
-from app.domain.exceptions import (ConflictError, NotFoundError,
-                                   PersistenceError, UnauthorizedError)
+from app.domain.exceptions import ConflictError, NotFoundError, PersistenceError, UnauthorizedError
 from app.domain.models.aggregates.auth.auth import AuthResponse
 from app.domain.models.aggregates.user import UserCreate, UserPublic
 from app.domain.models.aggregates.user.user import UserUpdate
 from app.infrastructure.persistence.database import db
-from app.infrastructure.persistence.repositories import (IngredientRepository,
-                                                         RecipeRepository)
+from app.infrastructure.persistence.repositories import RecipeRepository
 from app.infrastructure.security.auth0_client import Auth0Client
 from app.infrastructure.security.auth_token_handler import AuthTokenHandler
 
@@ -22,17 +19,14 @@ class UserService:
         user_repository,
         user_public_mapper: UserPublicMapper,
         recipe_repository: RecipeRepository,
-        ingredient_repository: IngredientRepository,
         auth0_client: Auth0Client,
-        auth_token_handler: AuthTokenHandler
+        auth_token_handler: AuthTokenHandler,
     ) -> None:
         self._user_repository = user_repository
         self._user_public_mapper = user_public_mapper
         self._recipe_repository = recipe_repository
-        self._ingredient_repository = ingredient_repository
         self._auth0_client = auth0_client
         self._auth_token_handler = auth_token_handler
-
 
     def get_all(self) -> list[UserPublic]:
         users = self._user_repository.get_all()
@@ -41,7 +35,6 @@ class UserService:
             return []
 
         return [self._user_public_mapper.map_to_public(user) for user in users]
-
 
     def create(self, data: CreateUserDTO) -> UserPublic:
         existing_user_by_email = self._user_repository.get_by_email(str(data.email))
@@ -99,7 +92,6 @@ class UserService:
 
         return self._user_public_mapper.map_to_public(created_user)
 
-
     def get_by_id(self, user_id: str) -> UserPublic:
         user = self._user_repository.get_by_id(user_id)
         if user is None:
@@ -108,7 +100,6 @@ class UserService:
                 code="USER_NOT_FOUND",
             )
         return self._user_public_mapper.map_to_public(user)
-
 
     def update_password(self, auth_id: str, user_id: str, data: UpdateUserPasswordDTO) -> AuthResponse:
         if data.new_password == data.old_password:
@@ -140,7 +131,6 @@ class UserService:
             refresh_token=token_credentials["refresh_token"],
             expires_at=decoded_id_token["exp"],
         )
-
 
     def update(self, user_id: str, data: UpdateUserDTO) -> UserPublic:
         existing_name_user = self._user_repository.get_by_name(data.name)
@@ -182,7 +172,6 @@ class UserService:
 
         return self._user_public_mapper.map_to_public(updated_user)
 
-
     def delete(self, user_id: str) -> None:
         user = self._user_repository.get_by_id(user_id)
         if user is None:
@@ -193,7 +182,6 @@ class UserService:
         try:
             recipe_ids = self._recipe_repository.get_recipe_ids_by_author(user_id)
             for recipe_id in recipe_ids:
-                self._ingredient_repository.delete_by_recipe_id(recipe_id)
                 self._recipe_repository.nullify_original_recipe(recipe_id)
             self._recipe_repository.delete_all_by_author_id(user_id)
             self._recipe_repository.nullify_original_author(user_id)

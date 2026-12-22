@@ -2,39 +2,39 @@ import json
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.application.dto.pagination import (PaginatedDraftsDTO,
-                                            build_pagination_meta)
-from app.application.dto.draft import (CreateDraftDTO, UpdateDraftDTO)
+from app.application.dto.pagination import PaginatedDraftsDTO, build_pagination_meta
+from app.application.dto.draft import CreateDraftDTO, UpdateDraftDTO
 from app.application.mappers.draft_mapper import DraftPublicMapper
-from app.domain.exceptions import (ConflictError, NotFoundError,
-                                   PersistenceError, UnauthorizedError)
-from app.domain.models.aggregates.draft.draft import (DraftCreate,
-                                                        Draft,
-                                                        DraftUpdate)
-from app.infrastructure.persistence.repositories import (UserRepository)
+from app.domain.exceptions import ConflictError, NotFoundError, PersistenceError, UnauthorizedError
+from app.domain.models.aggregates.dataset.dataset import DatasetCreate
+from app.domain.models.aggregates.draft.draft import DraftCreate, Draft, DraftUpdate
+from app.infrastructure.persistence.repositories import UserRepository
 from app.infrastructure.persistence.database import db
+from app.infrastructure.persistence.repositories.dataset_repository import DatasetRepository
+from app.infrastructure.persistence.repositories.draft_repository import DraftRepository
 from app.services.decode_draft_image_service import DecodeDraftImageService
 
 
 class DraftService:
     def __init__(
         self,
-        draft_repository,
+        draft_repository: DraftRepository,
         draft_public_mapper: DraftPublicMapper,
         user_repository: UserRepository,
         decode_draft_image_service: DecodeDraftImageService,
+        dataset_repository: DatasetRepository,
     ) -> None:
         self._draft_repository = draft_repository
         self._draft_public_mapper = draft_public_mapper
         self._user_repository = user_repository
         self._decode_draft_image_service = decode_draft_image_service
+        self._dataset_repository = dataset_repository
 
     def get_all(self) -> list[Draft]:
         drafts = self._draft_repository.get_all()
-        return [
-            self._draft_public_mapper.map_to_public(draft) for draft in drafts
-        ]
+        return [self._draft_public_mapper.map_to_public(draft) for draft in drafts]
 
+    # pylint: disable=too-many-locals
     def create(self, draft: CreateDraftDTO) -> Draft:
         try:
             user = self._user_repository.get_by_id(draft.user_id)
@@ -44,9 +44,7 @@ class DraftService:
                     code="DRAFT_AUTHOR_NOT_FOUND",
                 )
 
-            draft_text = self._decode_draft_image_service.decode_draft_image(
-                draft.source_data
-            )
+            draft_text = self._decode_draft_image_service.decode_draft_image(draft.source_data)
             normalized = draft_text.lower()
             ingredients_at = normalized.find("ingredientes")
             instructions_at = normalized.find("modo de preparo")
@@ -54,15 +52,9 @@ class DraftService:
             has_ingredients_section = ingredients_at >= 0
             has_instructions_section = instructions_at >= 0
 
-            draft_title = (
-                draft_text[:ingredients_at].strip() if has_title_section else None
-            )
+            draft_title = draft_text[:ingredients_at].strip() if has_title_section else None
 
-            if (
-                has_ingredients_section
-                and has_instructions_section
-                and instructions_at > ingredients_at
-            ):
+            if has_ingredients_section and has_instructions_section and instructions_at > ingredients_at:
                 fatia = draft_text[ingredients_at:instructions_at]
                 filtered_ingredients = [
                     linha.strip().lstrip("-* ")
@@ -71,11 +63,7 @@ class DraftService:
                 ]
                 after_header = draft_text[instructions_at:]
                 first_break = after_header.find("\n")
-                draft_instructions = (
-                    after_header[first_break + 1:].strip()
-                    if first_break >= 0
-                    else None
-                )
+                draft_instructions = after_header[first_break + 1 :].strip() if first_break >= 0 else None
             else:
                 filtered_ingredients = []
                 draft_instructions = None
@@ -84,11 +72,12 @@ class DraftService:
                 title=draft_title,
                 description=None,
                 ingredients=json.dumps(
-                    [{"description": linha} for linha in filtered_ingredients]
+                    [{"description": ingredient, "position": index} for index, ingredient in enumerate(filtered_ingredients)]
                 ),
                 instructions=draft_instructions or draft_text,
                 author_id=draft.user_id,
                 tags=json.dumps([]),
+                source_text=draft_text,
             )
             created_draft = self._draft_repository.create(draft_to_create)
             draft = self._draft_repository.get_by_id(created_draft.id)
@@ -97,6 +86,8 @@ class DraftService:
                     "Rascunho não encontrado.",
                     code="DRAFT_NOT_FOUND",
                 )
+            dataset_to_create = DatasetCreate(draft_id=created_draft.id, input_text=draft_text)
+            self._dataset_repository.create(dataset_to_create)
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
@@ -207,12 +198,8 @@ class DraftService:
             )
         total_items = self._draft_repository.count_by_author_id(author_id)
         offset = (page - 1) * per_page
-        drafts = self._draft_repository.get_all_by_author_id(
-            author_id, offset, per_page
-        )
-        items = [
-            self._draft_public_mapper.map_to_public(draft) for draft in drafts
-        ]
+        drafts = self._draft_repository.get_all_by_author_id(author_id, offset, per_page)
+        items = [self._draft_public_mapper.map_to_public(draft) for draft in drafts]
         return PaginatedDraftsDTO(
             items=items,
             pagination=build_pagination_meta(page, per_page, total_items),

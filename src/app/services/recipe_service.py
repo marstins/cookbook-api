@@ -1,47 +1,39 @@
+import datetime
 import json
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.application.dto.pagination import (PaginationDTO,
-                                            PaginatedRecipesDTO,
-                                            build_pagination_meta)
-from app.application.dto.recipe import (CreateRecipeDTO, SaveRecipeDTO,
-                                        UpdateRecipeDTO, RecipeFilterDTO)
+from app.application.dto.pagination import PaginationDTO, PaginatedRecipesDTO, build_pagination_meta
+from app.application.dto.recipe import CreateRecipeDTO, SaveRecipeDTO, UpdateRecipeDTO, RecipeFilterDTO
 from app.application.mappers.recipe_mapper import RecipePublicMapper
-from app.domain.exceptions import (ConflictError, NotFoundError,
-                                   PersistenceError, UnauthorizedError)
-from app.domain.models.aggregates.recipe.ingredient import IngredientCreate
-from app.domain.models.aggregates.recipe.recipe import (RecipeCreate,
-                                                        RecipePublic,
-                                                        RecipeUpdate)
+from app.domain.exceptions import ConflictError, NotFoundError, PersistenceError, UnauthorizedError
+from app.domain.models.aggregates.draft.draft import DraftUpdate
+from app.domain.models.aggregates.recipe.recipe import RecipeCreate, RecipePublic, RecipeUpdate
 from app.infrastructure.persistence.database import db
-from app.infrastructure.persistence.repositories import (IngredientRepository,
-                                                         UserRepository)
+from app.infrastructure.persistence.repositories import UserRepository
+from app.infrastructure.persistence.repositories.draft_repository import DraftRepository
+from app.infrastructure.persistence.repositories.recipe_repository import RecipeRepository
 
 
 class RecipeService:
     def __init__(
         self,
-        recipe_repository,
+        recipe_repository: RecipeRepository,
         recipe_public_mapper: RecipePublicMapper,
         user_repository: UserRepository,
-        ingredient_repository: IngredientRepository,
+        draft_repository: DraftRepository,
     ) -> None:
         self._recipe_repository = recipe_repository
         self._recipe_public_mapper = recipe_public_mapper
         self._user_repository = user_repository
-        self._ingredient_repository = ingredient_repository
+        self._draft_repository = draft_repository
 
     def get_all(self, filters: RecipeFilterDTO | None, pagination: PaginationDTO) -> list[RecipePublic]:
         page, per_page = pagination.page, pagination.per_page
         total_items = self._recipe_repository.count_by(filters)
         offset = (page - 1) * per_page
-        recipes = self._recipe_repository.get_all(
-            filters, offset, per_page
-        )
-        items = [
-            self._recipe_public_mapper.map_to_public(recipe) for recipe in recipes
-        ]
+        recipes = self._recipe_repository.get_all(filters, offset, per_page)
+        items = [self._recipe_public_mapper.map_to_public(recipe) for recipe in recipes]
         return PaginatedRecipesDTO(
             items=items,
             pagination=build_pagination_meta(page, per_page, total_items),
@@ -54,31 +46,26 @@ class RecipeService:
                 raise NotFoundError(
                     "Usuário não encontrada",
                     code="RECIPE_AUTHOR_NOT_FOUND",
-            )
+                )
             recipe_to_create = RecipeCreate(
                 title=recipe.title,
                 description=recipe.description,
                 instructions=recipe.instructions,
+                ingredients=[ingredient.model_dump() for ingredient in recipe.ingredients],
                 is_public=recipe.is_public,
                 tags=json.dumps(recipe.tags),
                 author_id=recipe.user_id,
             )
             created_recipe = self._recipe_repository.create(recipe_to_create)
-            ingredients_to_create = [
-                IngredientCreate(
-                    description=ingredient.description,
-                    recipe_id=created_recipe.id,
-                )
-                for ingredient in recipe.ingredients
-            ]
-            for ingredient in ingredients_to_create:
-                self._ingredient_repository.create(ingredient)
             recipe = self._recipe_repository.get_by_id(created_recipe.id)
             if recipe is None:
                 raise NotFoundError(
                     "Receita não encontrada.",
                     code="RECIPE_NOT_FOUND",
-            )
+                )
+            if created_recipe.draft_id is not None:
+                self._draft_repository.update(created_recipe.draft_id, DraftUpdate(converted_at=datetime.datetime.now()))
+                # dataset
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
@@ -112,30 +99,16 @@ class RecipeService:
                 code="RECIPE_NOT_FOUND",
             )
         if recipe.author_id != user_id:
-            raise UnauthorizedError(
-                "Você não é o criador dessa receita.",
-                code="RECIPE_NOT_OWNED"
-            )
+            raise UnauthorizedError("Você não é o criador dessa receita.", code="RECIPE_NOT_OWNED")
         try:
             recipe_to_update = RecipeUpdate(
                 title=data.title,
                 description=data.description,
                 instructions=data.instructions,
-                is_public=(
-                    data.is_public if recipe.original_recipe_id is None else False
-                ),
+                ingredients=[ingredient.model_dump() for ingredient in data.ingredients],
+                is_public=(data.is_public if recipe.original_recipe_id is None else False),
                 tags=json.dumps(data.tags),
             )
-            self._ingredient_repository.delete_by_recipe_id(recipe_id)
-            ingredients_to_create = [
-                IngredientCreate(
-                    description=ingredient.description,
-                    recipe_id=recipe_id,
-                )
-                for ingredient in data.ingredients
-            ]
-            for ingredient in ingredients_to_create:
-                self._ingredient_repository.create(ingredient)
             updated_recipe = self._recipe_repository.update(recipe_id, recipe_to_update)
             if updated_recipe is None:
                 db.session.rollback()
@@ -167,12 +140,8 @@ class RecipeService:
                 code="RECIPE_NOT_FOUND",
             )
         if recipe.author_id != user_id:
-            raise UnauthorizedError(
-                "Você não é o criador dessa receita.",
-                code="RECIPE_NOT_OWNED"
-            )
+            raise UnauthorizedError("Você não é o criador dessa receita.", code="RECIPE_NOT_OWNED")
         try:
-            self._ingredient_repository.delete_by_recipe_id(recipe_id)
             self._recipe_repository.nullify_original_recipe(recipe_id)
             self._recipe_repository.delete(recipe_id)
             db.session.commit()
@@ -215,6 +184,7 @@ class RecipeService:
                 title=recipe.title,
                 description=recipe.description,
                 instructions=recipe.instructions,
+                ingredients=[ingredient.model_dump() for ingredient in recipe.ingredients],
                 is_public=False,
                 tags=recipe.tags,
                 author_id=data.user_id,
@@ -222,15 +192,6 @@ class RecipeService:
                 original_recipe_id=data.recipe_id,
             )
             created_recipe = self._recipe_repository.create(recipe_to_save)
-            ingredients_to_create = [
-                IngredientCreate(
-                    description=ingredient.description,
-                    recipe_id=created_recipe.id,
-                )
-                for ingredient in recipe.ingredients
-            ]
-            for ingredient in ingredients_to_create:
-                self._ingredient_repository.create(ingredient)
             saved_recipe = self._recipe_repository.get_by_id(created_recipe.id)
             if saved_recipe is None:
                 db.session.rollback()

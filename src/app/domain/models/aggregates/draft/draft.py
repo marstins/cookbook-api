@@ -9,6 +9,8 @@ class DraftBase(BaseModel):
 
 class DraftIngredient(BaseModel):
     description: str
+    section: str | None = None
+    position: int
 
 
 class DraftCreate(DraftBase):
@@ -18,14 +20,16 @@ class DraftCreate(DraftBase):
     description: str | None = None
     instructions: str | None = None
     tags: str
+    source_text: str
 
 
 class DraftUpdate(DraftBase):
     description: str | None = None
-    ingredients: str
+    ingredients: str | None = None
     title: str | None = None
     instructions: str | None = None
-    tags: str
+    tags: str | None = None
+    converted_at: datetime | None = None
 
 
 class DraftPublic(DraftBase):

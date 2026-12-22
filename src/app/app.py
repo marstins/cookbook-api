@@ -9,15 +9,12 @@ from app.application.mappers.user_mapper import UserPublicMapper
 from app.application.mappers.draft_mapper import DraftPublicMapper
 from app.core.config import Config
 from app.domain.exceptions import UnauthorizedError
-from app.infrastructure.persistence import \
-    models as _persistence_models  # noqa: F401
+from app.infrastructure.persistence import models as _persistence_models  # noqa: F401
 from app.infrastructure.persistence.database import db
 from app.infrastructure.persistence.mappers.draft_mapper import DraftMapper
 from app.infrastructure.persistence.mappers.recipe_mapper import RecipeMapper
-from app.infrastructure.persistence.repositories import (DraftRepository,
-                                                         IngredientRepository,
-                                                         RecipeRepository,
-                                                         UserRepository)
+from app.infrastructure.persistence.repositories import DraftRepository, RecipeRepository, UserRepository
+from app.infrastructure.persistence.repositories.dataset_repository import DatasetRepository
 from app.infrastructure.security import Auth0Client, AuthTokenHandler
 from app.interfaces.http.blueprints.auth import auth_bp
 from app.interfaces.http.blueprints.recipes import recipes_bp
@@ -73,9 +70,8 @@ def handle_unauthorized(error):
         401,
     )
 
-auth_token_handler = AuthTokenHandler(
-    Config.AUTH0_DOMAIN, Config.AUTH0_AUDIENCE, Config.AUTH0_CLIENT_ID
-)
+
+auth_token_handler = AuthTokenHandler(Config.AUTH0_DOMAIN, Config.AUTH0_AUDIENCE, Config.AUTH0_CLIENT_ID)
 auth0_client = Auth0Client(
     Config.AUTH0_DOMAIN, Config.AUTH0_CLIENT_ID, Config.AUTH0_CLIENT_SECRET, Config.AUTH0_DB_NAME, Config.AUTH0_AUDIENCE
 )
@@ -83,14 +79,16 @@ recipe_mapper = RecipeMapper()
 recipe_public_mapper = RecipePublicMapper()
 user_public_mapper = UserPublicMapper()
 draft_public_mapper = DraftPublicMapper()
+draft_mapper = DraftMapper()
+draft_repository = DraftRepository(draft_mapper)
+decode_draft_image_service = DecodeDraftImageService(Config.OCR_SPACE_API_KEY)
 user_repository = UserRepository()
-ingredient_repository = IngredientRepository()
 recipe_repository = RecipeRepository(recipe_mapper)
+dataset_repository = DatasetRepository()
 user_service = UserService(
     user_repository,
     user_public_mapper,
     recipe_repository,
-    ingredient_repository,
     auth0_client,
     auth_token_handler,
 )
@@ -98,7 +96,7 @@ recipe_service = RecipeService(
     recipe_repository,
     recipe_public_mapper,
     user_repository,
-    ingredient_repository,
+    draft_repository,
 )
 auth_service = AuthService(
     user_repository,
@@ -106,14 +104,12 @@ auth_service = AuthService(
     auth0_client,
     auth_token_handler,
 )
-draft_mapper = DraftMapper()
-draft_repository = DraftRepository(draft_mapper)
-decode_draft_image_service = DecodeDraftImageService(Config.OCR_SPACE_API_KEY)
 draft_service = DraftService(
     draft_repository,
     draft_public_mapper,
     user_repository,
     decode_draft_image_service,
+    dataset_repository,
 )
 auth_middleware = AuthMiddleware(auth_token_handler, auth_service)
 
@@ -128,13 +124,14 @@ recipes_bp.before_request(auth_middleware.validate)
 drafts_bp.before_request(auth_middleware.validate)
 users_bp.before_request(auth_middleware.validate_users)
 
-app.register_blueprint(users_bp, url_prefix='/users')
-app.register_blueprint(recipes_bp, url_prefix='/recipes')
-app.register_blueprint(auth_bp, url_prefix='/auth')
-app.register_blueprint(drafts_bp, url_prefix='/drafts')
+app.register_blueprint(users_bp, url_prefix="/users")
+app.register_blueprint(recipes_bp, url_prefix="/recipes")
+app.register_blueprint(auth_bp, url_prefix="/auth")
+app.register_blueprint(drafts_bp, url_prefix="/drafts")
 
 register_openapi_routes(app)
 app.cli.add_command(seed_command)
+
 
 @app.route("/")
 def home():

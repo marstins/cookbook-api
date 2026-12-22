@@ -6,6 +6,8 @@ FIELD_LABELS = {
     "description": "Descrição",
     "instructions": "Modo de preparo",
     "ingredients": "Ingredientes",
+    "section": "Seção",
+    "position": "Posição",
     "is_public": "Receita pública",
     "recipe_id": "Receita",
     "source_data": "Arquivo",
@@ -33,7 +35,11 @@ TYPE_ERRORS = {
 
 def _field_label(loc: tuple) -> str:
     if len(loc) >= 2 and loc[0] == "ingredients" and isinstance(loc[1], int):
-        return f"Ingrediente {loc[1] + 1}"
+        base = f"Ingrediente {loc[1] + 1}"
+        if len(loc) >= 3 and isinstance(loc[2], str) and loc[2] != "description":
+            sublabel = FIELD_LABELS.get(loc[2], loc[2])
+            return f"{base} ({sublabel})"
+        return base
     for part in reversed(loc):
         if isinstance(part, str):
             return FIELD_LABELS.get(part, part)
@@ -63,8 +69,13 @@ def _describe(error: dict) -> str:
         if error["loc"] and error["loc"][-1] == "source_data":
             return "envie um arquivo PNG, JPG ou PDF"
         return "formato inválido"
-    if kind == "value_error" and "email" in error.get("msg", "").lower():
-        return "e-mail inválido"
+    if kind == "value_error":
+        if "email" in error.get("msg", "").lower():
+            return "e-mail inválido"
+        raw_error = ctx.get("error")
+        if raw_error is not None:
+            return str(raw_error)
+        return error.get("msg", "valor inválido").removeprefix("Value error, ")
     if kind == "greater_than_equal":
         return f"deve ser no mínimo {ctx.get('ge')}"
     if kind == "greater_than":
@@ -80,10 +91,12 @@ def translate_errors(exc: ValidationError) -> list[dict]:
     translated = []
     for error in exc.errors():
         loc = tuple(error.get("loc", ()))
-        translated.append({
-            "field": ".".join(str(part) for part in loc),
-            "message": f"{_field_label(loc)}: {_describe(error)}.",
-        })
+        translated.append(
+            {
+                "field": ".".join(str(part) for part in loc),
+                "message": f"{_field_label(loc)}: {_describe(error)}.",
+            }
+        )
     return translated
 
 

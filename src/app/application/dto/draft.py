@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from .ingredient import UpdateIngredientDTO
+from .recipe import UpdateIngredientDTO
 
 
 class CreateDraftDTO(BaseModel):

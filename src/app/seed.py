@@ -3,8 +3,7 @@
 import click
 from flask import current_app
 
-from app.application.dto.ingredient import CreateIngredientDTO
-from app.application.dto.recipe import CreateRecipeDTO
+from app.application.dto.recipe import CreateIngredientDTO, CreateRecipeDTO
 from app.application.dto.user import CreateUserDTO
 from app.infrastructure.persistence.repositories import UserRepository
 
@@ -127,9 +126,10 @@ def seed_command() -> None:
                     instructions=recipe["instructions"],
                     is_public=recipe["is_public"],
                     ingredients=[
-                        CreateIngredientDTO(description=description)
-                        for description in recipe["ingredients"]
+                        CreateIngredientDTO(description=description, position=index)
+                        for index, description in enumerate(recipe["ingredients"])
                     ],
+                    tags=[],
                     user_id=user.id,
                 )
             )

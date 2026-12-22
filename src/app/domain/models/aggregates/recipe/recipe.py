@@ -2,11 +2,16 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from .ingredient import Ingredient
+
+class Ingredient(BaseModel):
+    description: str
+    section: str | None = None
+    position: int
 
 
 class RecipeBase(BaseModel):
     title: str
+    ingredients: list[Ingredient]
     description: str
     instructions: str
     is_public: bool
@@ -48,6 +53,7 @@ class Recipe(RecipeBase):
     original_author_id: str | None = None
     original_author_name: str | None = None
     created_at: datetime
+    draft_id: str | None = None
 
 
 class RecipeFilter(BaseModel):
