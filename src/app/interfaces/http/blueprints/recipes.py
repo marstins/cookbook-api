@@ -17,9 +17,16 @@ def get_recipe_service():
 
 @recipes_bp.get("/")
 def get_all():
-    recipes = get_recipe_service().get_all()
-    response = [recipe.model_dump(mode="json") for recipe in recipes]
-    return jsonify(response), 200
+    try:
+        pagination = PaginationSchema.model_validate(dict(request.args))
+        filters = RecipeFilterSchema.model_validate(dict(request.args))
+    except ValidationError as e:
+        return validation_error_response(e)
+
+    pagination_dto = PaginationDTO.model_validate(pagination.model_dump())
+    filter_dto = RecipeFilterDTO.model_validate(filters.model_dump())
+    result = get_recipe_service().get_all(filter_dto, pagination_dto)
+    return jsonify(result.model_dump(mode="json")), 200
 
 
 @recipes_bp.post("/")

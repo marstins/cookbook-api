@@ -8,6 +8,7 @@ from app.application.dto.recipe import CreateRecipeDTO, SaveRecipeDTO, UpdateRec
 from app.application.mappers.recipe_mapper import RecipePublicMapper
 from app.domain.exceptions import ConflictError, NotFoundError, PersistenceError, UnauthorizedError
 from app.domain.models.aggregates.dataset.dataset import DatasetUpdate
+from app.domain.models.aggregates.pagination.pagination import Pagination
 from app.domain.models.aggregates.draft.draft import DraftUpdate
 from app.domain.models.aggregates.recipe.recipe import RecipeCreate, RecipePublic, RecipeUpdate
 from app.infrastructure.persistence.database import db
@@ -36,7 +37,7 @@ class RecipeService:
         page, per_page = pagination.page, pagination.per_page
         total_items = self._recipe_repository.count_by(filters)
         offset = (page - 1) * per_page
-        recipes = self._recipe_repository.get_all(filters, offset, per_page)
+        recipes = self._recipe_repository.get_all(filters, Pagination(offset=offset, per_page=per_page))
         items = [self._recipe_public_mapper.map_to_public(recipe) for recipe in recipes]
         return PaginatedRecipesDTO(
             items=items,
