@@ -1,4 +1,4 @@
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from app.domain.models.aggregates.dataset.dataset import DatasetCreate, DatasetUpdate
 from app.infrastructure.persistence.database import db
@@ -11,26 +11,23 @@ class DatasetRepository:
         db.session.add(dataset)
         db.session.flush()
         db.session.refresh(dataset)
-        return
 
-    def update(self, id: str, data: DatasetUpdate) -> None:
-        dataset_orm = db.session.scalar(select(DatasetORM).where(DatasetORM.id == id))
+    def update(self, dataset_id: str, data: DatasetUpdate) -> None:
+        dataset_orm = db.session.scalar(select(DatasetORM).where(DatasetORM.id == dataset_id))
         if dataset_orm is None:
-            return None
+            return
         for key, value in data.model_dump().items():
             if hasattr(dataset_orm, key):
                 setattr(dataset_orm, key, value)
         db.session.flush()
         db.session.refresh(dataset_orm)
-        return
 
     def update_by_draft_id(self, draft_id: str, data: DatasetUpdate) -> None:
         dataset_orm = db.session.scalar(select(DatasetORM).where(DatasetORM.draft_id == draft_id))
         if dataset_orm is None:
-            return None
+            return
         for key, value in data.model_dump().items():
             if hasattr(dataset_orm, key):
                 setattr(dataset_orm, key, value)
         db.session.flush()
         db.session.refresh(dataset_orm)
-        return

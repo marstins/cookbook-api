@@ -96,18 +96,36 @@ def _schemas() -> dict:
             },
             "required": ["email", "password"],
         },
+        "RefreshTokenBody": {
+            "type": "object",
+            "properties": {
+                "refresh_token": {"type": "string", "minLength": 1},
+            },
+            "required": ["refresh_token"],
+        },
         "LoginResponse": {
             "allOf": [
                 {"$ref": "#/components/schemas/UserPublic"},
                 {
                     "type": "object",
                     "properties": {
-                        "token": {
+                        "access_token": {
                             "type": "string",
-                            "description": "JWT a ser enviado nas rotas protegidas.",
+                            "description": "JWT Auth0 a ser enviado no header Authorization: Bearer.",
+                        },
+                        "refresh_token": {
+                            "type": "string",
+                            "nullable": True,
+                            "description": "Refresh token Auth0 para renovar a sessão.",
+                        },
+                        "expires_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": True,
+                            "description": "Timestamp ISO-8601 de expiração do access_token.",
                         },
                     },
-                    "required": ["token"],
+                    "required": ["access_token"],
                 },
             ],
         },
@@ -176,6 +194,11 @@ def _schemas() -> dict:
                     "items": {"$ref": "#/components/schemas/CreateIngredientBody"},
                 },
                 "tags": {"$ref": "#/components/schemas/RecipeTags"},
+                "draft_id": {
+                    "type": "string",
+                    "nullable": True,
+                    "description": "ID do rascunho de origem (opcional). Se informado, o rascunho é vinculado e encerrado.",
+                },
             },
             "required": ["title", "description", "instructions", "ingredients", "tags"],
         },
@@ -352,6 +375,38 @@ def _paths() -> dict:
                         "description": "Payload inválido",
                         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationErrorBody"}}},
                     },
+                    "502": {
+                        "description": "Falha ou indisponibilidade do provedor de autenticação (Auth0)",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
+                    },
+                },
+            }
+        },
+        "/auth/refresh-token": {
+            "post": {
+                "tags": ["Autenticação"],
+                "summary": "Renovar token de acesso",
+                "requestBody": {
+                    "required": True,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RefreshTokenBody"}}},
+                },
+                "responses": {
+                    "200": {
+                        "description": "Sessão renovada com novos tokens",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LoginResponse"}}},
+                    },
+                    "401": {
+                        "description": "Refresh token inválido ou expirado",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
+                    },
+                    "422": {
+                        "description": "Payload inválido",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationErrorBody"}}},
+                    },
+                    "502": {
+                        "description": "Falha ou indisponibilidade do provedor de autenticação (Auth0)",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
+                    },
                 },
             }
         },
@@ -399,6 +454,10 @@ def _paths() -> dict:
                     "422": {
                         "description": "Validação",
                         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationErrorBody"}}},
+                    },
+                    "502": {
+                        "description": "Falha ou indisponibilidade do provedor de autenticação (Auth0)",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
                     },
                 },
             },
@@ -516,20 +575,24 @@ def _paths() -> dict:
         "/recipes/": {
             "get": {
                 "tags": ["Receitas"],
-                "summary": "Listar todas as receitas",
+                "summary": "Listar receitas (paginado)",
+                "parameters": [
+                    {"$ref": "#/components/parameters/PageQuery"},
+                    {"$ref": "#/components/parameters/PerPageQuery"},
+                ],
                 "security": [{"bearerAuth": []}],
                 "responses": {
                     "200": {
-                        "description": "Lista",
-                        "content": {
-                            "application/json": {
-                                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/RecipePublic"}},
-                            }
-                        },
+                        "description": "Página",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaginatedRecipes"}}},
                     },
                     "401": {
                         "description": "Token ausente, inválido ou expirado",
                         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
+                    },
+                    "422": {
+                        "description": "Query inválida",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationErrorBody"}}},
                     },
                 },
             },
@@ -552,8 +615,12 @@ def _paths() -> dict:
                         "description": "Token ausente, inválido ou expirado",
                         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
                     },
+                    "403": {
+                        "description": "Rascunho informado não pertence ao usuário autenticado",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
+                    },
                     "404": {
-                        "description": "Autor não encontrado",
+                        "description": "Autor ou rascunho não encontrado",
                         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
                     },
                     "409": {
@@ -592,15 +659,14 @@ def _paths() -> dict:
                 },
             },
         },
-        "/recipes/author/{author_id}": {
+        "/recipes/cookbook": {
             "parameters": [
-                {"name": "author_id", "in": "path", "required": True, "schema": {"type": "string"}},
                 {"$ref": "#/components/parameters/PageQuery"},
                 {"$ref": "#/components/parameters/PerPageQuery"},
             ],
             "get": {
                 "tags": ["Receitas"],
-                "summary": "Receitas do autor (paginado)",
+                "summary": "Receitas do livro do usuário autenticado (paginado)",
                 "security": [{"bearerAuth": []}],
                 "responses": {
                     "200": {
@@ -609,10 +675,6 @@ def _paths() -> dict:
                     },
                     "401": {
                         "description": "Token ausente, inválido ou expirado",
-                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
-                    },
-                    "404": {
-                        "description": "Usuário não encontrado",
                         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
                     },
                     "422": {
