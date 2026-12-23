@@ -14,14 +14,14 @@ class RecipeMapper:
             "description": recipe_orm.description,
             "instructions": recipe_orm.instructions,
             "is_public": recipe_orm.is_public,
-            "ingredients": json.loads(recipe_orm.ingredients),
-            "tags": recipe_orm.tags,
+            "ingredients": json.loads(recipe_orm.ingredients) if recipe_orm.ingredients else [],
+            "tags": json.loads(recipe_orm.tags) if recipe_orm.tags else [],
             "author_id": recipe_orm.author_id,
             "author_name": author_name,
             "original_recipe_id": recipe_orm.original_recipe_id,
             "original_author_id": recipe_orm.original_author_id,
             "original_author_name": original_author_name,
             "created_at": recipe_orm.created_at,
-            "draft_id": recipe_orm.draft_id
+            "draft_id": recipe_orm.draft_id,
         }
         return Recipe.model_validate(data)

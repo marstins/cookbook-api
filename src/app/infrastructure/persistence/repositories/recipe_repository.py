@@ -43,6 +43,7 @@ class RecipeRepository:
                     [ingredient.model_dump() for ingredient in data.ingredients],
                     ensure_ascii=False,
                 ),
+                "tags": json.dumps(data.tags, ensure_ascii=False),
             }
         )
         db.session.add(recipe)
@@ -95,7 +96,7 @@ class RecipeRepository:
         )
         recipe_orm.description = data.description
         recipe_orm.instructions = data.instructions
-        recipe_orm.tags = data.tags
+        recipe_orm.tags = json.dumps(data.tags, ensure_ascii=False)
         recipe_orm.is_public = data.is_public
         db.session.flush()
         db.session.refresh(recipe_orm)

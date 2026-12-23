@@ -15,20 +15,20 @@ class DraftIngredient(BaseModel):
 
 class DraftCreate(DraftBase):
     author_id: str
-    ingredients: str
+    ingredients: list[DraftIngredient]
     title: str | None = None
     description: str | None = None
     instructions: str | None = None
-    tags: str
+    tags: list[str]
     source_text: str
 
 
 class DraftUpdate(DraftBase):
     description: str | None = None
-    ingredients: str | None = None
+    ingredients: list[DraftIngredient] | None = None
     title: str | None = None
     instructions: str | None = None
-    tags: str | None = None
+    tags: list[str] | None = None
     converted_at: datetime | None = None
 
 
@@ -50,9 +50,9 @@ class DraftPublic(DraftBase):
 class Draft(DraftBase):
     id: str
     author_id: str
-    ingredients: str
+    ingredients: list[DraftIngredient]
     title: str | None = None
     description: str | None = None
     instructions: str | None = None
-    tags: str
+    tags: list[str]
     created_at: datetime

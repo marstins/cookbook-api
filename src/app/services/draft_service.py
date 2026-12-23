@@ -1,5 +1,3 @@
-import json
-
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.application.dto.pagination import PaginatedDraftsDTO, build_pagination_meta
@@ -7,7 +5,7 @@ from app.application.dto.draft import CreateDraftDTO, UpdateDraftDTO
 from app.application.mappers.draft_mapper import DraftPublicMapper
 from app.domain.exceptions import ConflictError, NotFoundError, PersistenceError, UnauthorizedError
 from app.domain.models.aggregates.dataset.dataset import DatasetCreate
-from app.domain.models.aggregates.draft.draft import DraftCreate, Draft, DraftUpdate
+from app.domain.models.aggregates.draft.draft import Draft, DraftCreate, DraftIngredient, DraftUpdate
 from app.infrastructure.persistence.repositories import UserRepository
 from app.infrastructure.persistence.database import db
 from app.infrastructure.persistence.repositories.dataset_repository import DatasetRepository
@@ -71,12 +69,13 @@ class DraftService:
             draft_to_create = DraftCreate(
                 title=draft_title,
                 description=None,
-                ingredients=json.dumps(
-                    [{"description": ingredient, "position": index} for index, ingredient in enumerate(filtered_ingredients)]
-                ),
+                ingredients=[
+                    DraftIngredient(description=ingredient, position=index)
+                    for index, ingredient in enumerate(filtered_ingredients)
+                ],
                 instructions=draft_instructions or draft_text,
                 author_id=draft.user_id,
-                tags=json.dumps([]),
+                tags=[],
                 source_text=draft_text,
             )
             created_draft = self._draft_repository.create(draft_to_create)
@@ -129,9 +128,9 @@ class DraftService:
             draft_to_update = DraftUpdate(
                 title=data.title,
                 description=data.description,
-                ingredients=json.dumps([ingredient.model_dump() for ingredient in data.ingredients]),
+                ingredients=[DraftIngredient(**ingredient.model_dump()) for ingredient in data.ingredients],
                 instructions=data.instructions,
-                tags=json.dumps(data.tags),
+                tags=data.tags,
             )
             updated_draft = self._draft_repository.update(draft_id, draft_to_update)
             if updated_draft is None:

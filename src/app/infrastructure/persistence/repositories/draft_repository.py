@@ -1,4 +1,5 @@
 import datetime
+import json
 
 from sqlalchemy import delete, select
 from sqlalchemy.sql.functions import count
@@ -14,7 +15,16 @@ class DraftRepository:
         self._draft_mapper = draft_mapper
 
     def create(self, data: DraftCreate) -> Draft:
-        draft = DraftORM(**data.model_dump())
+        draft = DraftORM(
+            **{
+                **data.model_dump(),
+                "ingredients": json.dumps(
+                    [ingredient.model_dump() for ingredient in data.ingredients],
+                    ensure_ascii=False,
+                ),
+                "tags": json.dumps(data.tags, ensure_ascii=False),
+            }
+        )
         db.session.add(draft)
         db.session.flush()
         db.session.refresh(draft)
@@ -44,8 +54,13 @@ class DraftRepository:
         if draft_orm is None:
             return None
         for key, value in data.model_dump().items():
-            if hasattr(draft_orm, key) and value is not None:
-                setattr(draft_orm, key, value)
+            if not hasattr(draft_orm, key) or value is None:
+                continue
+            if key == "ingredients":
+                value = json.dumps(value, ensure_ascii=False)
+            elif key == "tags":
+                value = json.dumps(value, ensure_ascii=False)
+            setattr(draft_orm, key, value)
         db.session.flush()
         db.session.refresh(draft_orm)
         return self._draft_mapper.map_from_orm(draft_orm)

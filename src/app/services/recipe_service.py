@@ -67,7 +67,7 @@ class RecipeService:
                 instructions=recipe.instructions,
                 ingredients=[ingredient.model_dump() for ingredient in recipe.ingredients],
                 is_public=recipe.is_public,
-                tags=json.dumps(recipe.tags),
+                tags=recipe.tags,
                 author_id=recipe.user_id,
                 draft_id=recipe.draft_id,
             )
@@ -85,7 +85,7 @@ class RecipeService:
                     "description": created_recipe.description,
                     "ingredients": [i.model_dump() for i in created_recipe.ingredients],
                     "instructions": created_recipe.instructions,
-                    "tags": json.loads(created_recipe.tags),
+                    "tags": created_recipe.tags,
                 }
                 output_text = json.dumps(output_payload, ensure_ascii=False)
                 dataset_update = DatasetUpdate(output_text=output_text, recipe_id=recipe.id)
@@ -131,7 +131,7 @@ class RecipeService:
                 instructions=data.instructions,
                 ingredients=[ingredient.model_dump() for ingredient in data.ingredients],
                 is_public=(data.is_public if recipe.original_recipe_id is None else False),
-                tags=json.dumps(data.tags),
+                tags=data.tags,
             )
             updated_recipe = self._recipe_repository.update(recipe_id, recipe_to_update)
             if updated_recipe is None:

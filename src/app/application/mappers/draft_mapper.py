@@ -1,11 +1,9 @@
-import json
-
 from app.domain.models.aggregates.draft.draft import Draft, DraftPublic
 
 
 class DraftPublicMapper:
     def map_to_public(self, draft: Draft) -> DraftPublic:
-        tags_list = json.loads(draft.tags)
+        tags_list = draft.tags
 
         return DraftPublic(
             id=draft.id,
@@ -13,7 +11,7 @@ class DraftPublicMapper:
             title=draft.title,
             description=draft.description,
             instructions=draft.instructions,
-            ingredients=json.loads(draft.ingredients) if draft.ingredients else draft.ingredients,
+            ingredients=draft.ingredients,
             is_draft=True,
             is_vegetarian="vegetarian" in tags_list,
             is_vegan="vegan" in tags_list,

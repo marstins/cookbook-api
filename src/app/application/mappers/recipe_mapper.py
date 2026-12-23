@@ -1,11 +1,9 @@
-import json
-
 from app.domain.models.aggregates.recipe.recipe import Recipe, RecipePublic
 
 
 class RecipePublicMapper:
     def map_to_public(self, recipe: Recipe) -> RecipePublic:
-        tags_list = json.loads(recipe.tags)
+        tags_list = recipe.tags
 
         return RecipePublic(
             title=recipe.title,
