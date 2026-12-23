@@ -8,7 +8,7 @@ from app.domain.models.aggregates.auth.auth import AuthResponse
 from app.domain.models.aggregates.user import UserCreate, UserPublic
 from app.domain.models.aggregates.user.user import UserUpdate
 from app.infrastructure.persistence.database import db
-from app.infrastructure.persistence.repositories import RecipeRepository
+from app.infrastructure.persistence.repositories import DatasetRepository, DraftRepository, RecipeRepository
 from app.infrastructure.security.auth0_client import Auth0Client
 from app.infrastructure.security.auth_token_handler import AuthTokenHandler
 
@@ -19,12 +19,16 @@ class UserService:
         user_repository,
         user_public_mapper: UserPublicMapper,
         recipe_repository: RecipeRepository,
+        draft_repository: DraftRepository,
+        dataset_repository: DatasetRepository,
         auth0_client: Auth0Client,
         auth_token_handler: AuthTokenHandler,
     ) -> None:
         self._user_repository = user_repository
         self._user_public_mapper = user_public_mapper
         self._recipe_repository = recipe_repository
+        self._draft_repository = draft_repository
+        self._dataset_repository = dataset_repository
         self._auth0_client = auth0_client
         self._auth_token_handler = auth_token_handler
 
@@ -179,12 +183,20 @@ class UserService:
                 "Usuário não encontrado",
                 code="USER_NOT_FOUND",
             )
+
+        if user.auth_id:
+            self._auth0_client.delete_user(user.auth_id)
+
         try:
-            recipe_ids = self._recipe_repository.get_recipe_ids_by_author(user_id)
+            recipe_ids = self._recipe_repository.get_all_recipe_ids_by_author(user_id)
+            draft_ids = self._draft_repository.get_all_ids_by_author(user_id)
             for recipe_id in recipe_ids:
                 self._recipe_repository.nullify_original_recipe(recipe_id)
-            self._recipe_repository.delete_all_by_author_id(user_id)
             self._recipe_repository.nullify_original_author(user_id)
+            self._dataset_repository.nullify_by_recipe_ids(recipe_ids)
+            self._dataset_repository.nullify_by_draft_ids(draft_ids)
+            self._recipe_repository.hard_delete_all_by_author_id(user_id)
+            self._draft_repository.hard_delete_all_by_author_id(user_id)
             self._user_repository.delete(user_id)
             db.session.commit()
         except IntegrityError:

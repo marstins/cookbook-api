@@ -497,6 +497,10 @@ def _paths() -> dict:
                         "description": "Não encontrado",
                         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
                     },
+                    "502": {
+                        "description": "Falha ou indisponibilidade do provedor de autenticação (Auth0)",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HttpError"}}},
+                    },
                 },
             },
         },

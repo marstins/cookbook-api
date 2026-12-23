@@ -255,5 +255,16 @@ def delete_user(user_id: str):
             ),
             409,
         )
+    except ExternalServiceError as e:
+        return (
+            jsonify(
+                {
+                    "error": "external_service_error",
+                    "message": e.message,
+                    "code": e.code,
+                }
+            ),
+            502,
+        )
 
     return "", 204

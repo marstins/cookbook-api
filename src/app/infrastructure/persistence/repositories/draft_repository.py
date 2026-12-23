@@ -1,6 +1,6 @@
 import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.sql.functions import count
 
 from app.domain.models.aggregates.draft.draft import Draft, DraftCreate, DraftUpdate
@@ -71,10 +71,18 @@ class DraftRepository:
         ).all()
         return [self._draft_mapper.map_from_orm(draft) for draft in drafts]
 
+    def get_all_ids_by_author(self, author_id: str) -> list[str]:
+        drafts = db.session.scalars(select(DraftORM.id).where(DraftORM.author_id == author_id)).all()
+        return list(drafts)
+
     def delete_all_by_author_id(self, author_id: str) -> None:
         draft_orm = db.session.scalars(select(DraftORM).where(DraftORM.author_id == author_id)).all()
         for draft in draft_orm:
             draft.deleted_at = datetime.datetime.now()
+        db.session.flush()
+
+    def hard_delete_all_by_author_id(self, author_id: str) -> None:
+        db.session.execute(delete(DraftORM).where(DraftORM.author_id == author_id))
         db.session.flush()
 
     def get_by_id(self, draft_id: str) -> Draft | None:

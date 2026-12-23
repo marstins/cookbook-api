@@ -11,11 +11,11 @@ class DatasetORM(db.Model):
     input_text = db.Column(db.Text, nullable=False)
     recipe_id = db.Column(
         db.String(36),
-        db.ForeignKey("recipes.id"),
+        db.ForeignKey("recipes.id", ondelete="SET NULL"),
         nullable=True,
     )
     draft_id = db.Column(
         db.String(36),
-        db.ForeignKey("drafts.id"),
-        nullable=False,
+        db.ForeignKey("drafts.id", ondelete="SET NULL"),
+        nullable=True,
     )

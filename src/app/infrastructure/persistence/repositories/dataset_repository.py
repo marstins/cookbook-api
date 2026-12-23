@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.domain.models.aggregates.dataset.dataset import DatasetCreate, DatasetUpdate
 from app.infrastructure.persistence.database import db
@@ -31,3 +31,15 @@ class DatasetRepository:
                 setattr(dataset_orm, key, value)
         db.session.flush()
         db.session.refresh(dataset_orm)
+
+    def nullify_by_recipe_ids(self, recipe_ids: list[str]) -> None:
+        if not recipe_ids:
+            return
+        db.session.execute(update(DatasetORM).where(DatasetORM.recipe_id.in_(recipe_ids)).values(recipe_id=None))
+        db.session.flush()
+
+    def nullify_by_draft_ids(self, draft_ids: list[str]) -> None:
+        if not draft_ids:
+            return
+        db.session.execute(update(DatasetORM).where(DatasetORM.draft_id.in_(draft_ids)).values(draft_id=None))
+        db.session.flush()

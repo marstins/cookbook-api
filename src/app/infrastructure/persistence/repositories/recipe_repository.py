@@ -1,7 +1,7 @@
 import datetime
 import json
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import joinedload
 from sqlalchemy.sql.functions import count
 
@@ -124,10 +124,18 @@ class RecipeRepository:
         ).all()
         return list(recipes)
 
+    def get_all_recipe_ids_by_author(self, author_id: str) -> list[str]:
+        recipes = db.session.scalars(select(RecipeORM.id).where(RecipeORM.author_id == author_id)).all()
+        return list(recipes)
+
     def delete_all_by_author_id(self, author_id: str) -> None:
         recipe_orm = db.session.scalars(select(RecipeORM).where(RecipeORM.author_id == author_id)).all()
         for recipe in recipe_orm:
             recipe.deleted_at = datetime.datetime.now()
+        db.session.flush()
+
+    def hard_delete_all_by_author_id(self, author_id: str) -> None:
+        db.session.execute(delete(RecipeORM).where(RecipeORM.author_id == author_id))
         db.session.flush()
 
     def author_has_fork_of_original(

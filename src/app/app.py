@@ -89,6 +89,8 @@ user_service = UserService(
     user_repository,
     user_public_mapper,
     recipe_repository,
+    draft_repository,
+    dataset_repository,
     auth0_client,
     auth_token_handler,
 )

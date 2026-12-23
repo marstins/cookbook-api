@@ -24,3 +24,4 @@ class UserPublic(UserBase):
 class User(UserBase):
     id: str
     created_at: datetime
+    auth_id: str | None = None

@@ -121,3 +121,14 @@ class Auth0Client:
             include_fields=True,
             email=email,
         )
+
+    def delete_user(self, auth_id: str) -> None:
+        try:
+            self._management_client.users.delete(auth_id)
+        except ApiError as exc:
+            if exc.status_code == 404:
+                return
+            raise ExternalServiceError(
+                "Não foi possível remover o usuário no provedor de autenticação.",
+                code="AUTH0_DELETE_FAILED",
+            ) from exc
